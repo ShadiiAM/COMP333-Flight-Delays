@@ -8,7 +8,7 @@ COMP 333 (Concordia University, Fall 2026), final project.
 | **Topic** | Will a US domestic flight arrive 15+ minutes late (BTS `ArrDel15`)? Binary classification from the schedule, airline, route and the day's weather at both airports; flights departing 18 airports in 15 US cities, 2018-2021 (6.25 M flights) |
 | **Main metric** | **F1 of the delayed class**, on a fixed test set (Jul-Dec 2021, 821,188 flights); threshold chosen on validation (Jan-Jun 2021); training 2018-2019 |
 | **LLMs** | **Claude Opus 5.5** (`claude-opus-5-5`, Anthropic, via Claude Code `claude -p`) and **OpenAI Codex** (`gpt-6.1-sol`, reasoning effort medium, codex-cli 0.177.4) |
-| **Colab notebook** | *link added after the Colab run*; a copy is in [`notebooks/final_pipeline.ipynb`](notebooks/final_pipeline.ipynb) |
+| **Colab notebook** | **[Open in Google Colab](https://colab.research.google.com/drive/1Y_FScNUuCjwWv-_d_XMz4GtAmX4zKkjj?usp=sharing)** (view access for anyone with the link). A copy with its outputs is in [`notebooks/final_pipeline.ipynb`](notebooks/final_pipeline.ipynb) |
 
 ## Results at a glance
 
