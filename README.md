@@ -80,7 +80,7 @@ bash scripts/download_data.sh                        # raw data, ~11 GB  (or dow
 uv run python scripts/build_db.py                    # DuckDB + 16 sanity checks
 uv run python scripts/export_colab_data.py           # data/colab/ extracts used by the final pipeline
 uv run python scripts/run_stage_experiments.py final_baseline final_clean final_transform final_select final_model --table
-uv run python scripts/score_direct_prediction.py --final final_model
+uv run python scripts/score_direct_prediction.py --baseline final_baseline --final final_model
 uv run pytest
 ```
 

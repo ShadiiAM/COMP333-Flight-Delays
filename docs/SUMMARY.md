@@ -1,6 +1,8 @@
-# What we did
+# Phase 1 summary: what we did
 
 COMP 333 · Predicting flight delays from weather conditions
+
+*This page describes Phase 1 and its model. The final, LLM-assisted pipeline and its results are in the [main README](../README.md).*
 
 ## 1. Task
 Binary classification: predict whether a US domestic flight **arrives 15 minutes or more late** (the official BTS `ArrDel15` definition) from its schedule, airline, route and the day's weather at the departure and arrival airports. Only information known before departure is used as model input.
@@ -96,4 +98,4 @@ Light and dark theme, one accent colour, Geist font, following the design-taste 
 | Web app | `app/` |
 | Tests | `tests/` |
 
-**Not done yet:** Phase 1 report export to PDF; the presentation. Possible extension: more departure airports using NOAA's full station data (adds snowfall, gusts, fog and thunderstorm indicators).
+**Possible extension:** more departure airports using NOAA's full station data (adds snowfall, gusts, fog and thunderstorm indicators).
