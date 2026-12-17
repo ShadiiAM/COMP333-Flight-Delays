@@ -168,7 +168,7 @@ def test_weather_is_attached_to_the_right_airport_and_day():
 def test_unseen_categories_become_missing():
     df = pd.DataFrame({"a": ["x", "y", "z"], "split": ["train", "train", "test"]})
     X = to_matrix(df, ["a"], np.array([False, True, True]), train_categories(df, ["a"]))
-    assert X["a"].tolist()[0] == "y" and pd.isna(X["a"].iloc[1])
+    assert X[0, 0] == 1 and np.isnan(X[1, 0])          # "y" is category 1; "z" was never seen in training
 
 
 def test_misspelt_options_and_leaked_columns_are_rejected():
@@ -285,4 +285,4 @@ def test_phase1_rules_reproduce_the_sql_feature_table(data):
         else:
             np.testing.assert_allclose(pd.to_numeric(a, errors="coerce").to_numpy(dtype=float),
                                        pd.to_numeric(b, errors="coerce").to_numpy(dtype=float),
-                                       rtol=0, atol=1e-6, err_msg=col)
+                                       rtol=2e-7, atol=1e-6, err_msg=col)    # 32-bit precision, as the model uses

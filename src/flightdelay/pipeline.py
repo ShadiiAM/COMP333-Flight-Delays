@@ -25,9 +25,13 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from flightdelay.evaluation import f1_from_labels, reweighted_threshold, tune_threshold
+
+if pd.__version__.startswith("2."):       # the default from pandas 3: table copies share memory until changed
+    pd.options.mode.copy_on_write = True
 
 # ---------------------------------------------------------------- constants
 
@@ -71,14 +75,40 @@ def check_option(name: str, value: str, allowed: tuple[str, ...]) -> None:
 
 # ---------------------------------------------------------------- 0. load
 
+def read_compact(path: str | Path, downcast: bool) -> pd.DataFrame:
+    """Read a Parquet file with little memory: text as categoricals, dates as datetime64 and, with
+    `downcast`, 32-bit numbers (exact for the flights table, which holds whole numbers below 2^24)."""
+    schema = pq.read_schema(path)
+    text = [f.name for f in schema if pa.types.is_string(f.type) or pa.types.is_large_string(f.type)]
+    table = pq.read_table(path, read_dictionary=text)
+    if downcast:
+        small = {pa.int64(): pa.int32(), pa.float64(): pa.float32()}
+        table = table.cast(pa.schema([f.with_type(small.get(f.type, f.type)) for f in table.schema]))
+    df = table.to_pandas(date_as_object=False, split_blocks=True, self_destruct=True)
+    for c in df.select_dtypes("datetime").columns:
+        df[c] = df[c].astype("datetime64[ns]")
+    return df
+
+
 def load_raw(data_dir: str | Path) -> dict[str, pd.DataFrame]:
-    """Read the raw extracts. Text columns become pandas categoricals (memory; no values change)."""
-    d = Path(data_dir)
-    read = lambda name: pq.read_table(d / f"{name}.parquet").to_pandas(strings_to_categorical=True)  # noqa: E731
-    raw = {name: read(name) for name in ("flights", "ghcn_daily", "meteostat_daily", "meteostat_cities", "airports",
-                                         "airline_names", "eval_ids")}
-    raw["flights"]["FlightDate"] = pd.to_datetime(raw["flights"]["FlightDate"])
-    return raw
+    """Read the raw extracts. Only storage types change (see read_compact), no values."""
+    return {name: read_compact(Path(data_dir) / f"{name}.parquet", downcast=name == "flights")
+            for name in ("flights", "ghcn_daily", "meteostat_daily", "meteostat_cities", "airports", "airline_names",
+                         "eval_ids")}
+
+
+def text_codes(col: pd.Series) -> tuple[np.ndarray, list[str]]:
+    """(integer code per row, text of each code); missing values get code -1. Avoids one text object per row."""
+    if col.dtype.name == "category":
+        return col.cat.codes.to_numpy(), [str(v) for v in col.cat.categories]
+    codes, levels = pd.factorize(col)
+    return codes, [str(v) for v in levels]
+
+
+def lookup(col: pd.Series, table: dict[str, int]) -> np.ndarray:
+    """Map text values to integers through `table`."""
+    codes, levels = text_codes(col)
+    return np.array([table[v] for v in levels], dtype=np.int64)[codes]
 
 
 # ---------------------------------------------------------------- 1. integration
@@ -115,10 +145,10 @@ def integrate(raw: dict[str, pd.DataFrame], min_station_days: int = 1300, weathe
     check_option("meteostat_match", meteostat_match, ("city_state", "nearest_centroid"))
     f = raw["flights"]
     # Airports: every origin/destination code; in scope = departure airport of a scoped city.
-    ap = pd.concat([f[["Origin", "OriginCityName"]].set_axis(["iata_code", "city_key"], axis=1),
-                    f[["Dest", "DestCityName"]].set_axis(["iata_code", "city_key"], axis=1)]).astype(str)
+    ap = pd.concat([f[cols].drop_duplicates().set_axis(["iata_code", "city_key"], axis=1).astype(str)
+                    for cols in (["Origin", "OriginCityName"], ["Dest", "DestCityName"])])
     ap = ap.drop_duplicates("iata_code").reset_index(drop=True)
-    ap["in_scope"] = ap["iata_code"].isin(set(f["Origin"].astype(str)))
+    ap["in_scope"] = ap["iata_code"].isin(set(f["Origin"].unique()))
     oa = raw["airports"].astype({"iata_code": str})[["iata_code", "name", "latitude_deg", "longitude_deg"]]
     ap = ap.merge(oa, on="iata_code", how="left")
     ap["has_weather"] = ap["in_scope"] if weather_airports == "scoped" else ap["latitude_deg"].notna()
@@ -146,8 +176,8 @@ def integrate(raw: dict[str, pd.DataFrame], min_station_days: int = 1300, weathe
     parts = ap["city_key"].str.extract(r"^(.*), ([A-Z]{2})$")
     ap["city_name"], ap["state_name"] = parts[0], parts[1].map(ABBR_TO_STATE)
     if state_from == "airport_state":
-        st_of = pd.concat([f[["Origin", "OriginState"]].set_axis(["iata_code", "st"], axis=1),
-                           f[["Dest", "DestState"]].set_axis(["iata_code", "st"], axis=1)]).astype(str)
+        st_of = pd.concat([f[cols].drop_duplicates().set_axis(["iata_code", "st"], axis=1).astype(str)
+                           for cols in (["Origin", "OriginState"], ["Dest", "DestState"])])
         ap["state_name"] = ap["iata_code"].map(st_of.drop_duplicates("iata_code").set_index("iata_code")["st"]
                                                ).map(ABBR_TO_STATE)
     mc = raw["meteostat_cities"].astype({"city_name": str, "state": str, "station_id": str})
@@ -211,21 +241,24 @@ def attach_weather(flights: pd.DataFrame, weather: pd.DataFrame, airports: pd.Da
     scheduled arrival clock time is earlier than the departure time)."""
     check_option("dest_date", dest_date, ("departure", "arrival", "arrival_simple"))
     codes = {c: i for i, c in enumerate(airports["iata_code"])}
-    w = weather.copy()
-    w["key"] = w["iata_code"].map(codes).astype(np.int64) * 100_000 + (w["date"] - START).dt.days
-    w = w.drop(columns=["iata_code", "date"]).set_index("key")
+    key = weather["iata_code"].map(codes).astype(np.int64) * 100_000 + (weather["date"] - START).dt.days
+    rows = pd.Index(key)
+    w = weather.drop(columns=["iata_code", "date"])
     day = (flights["FlightDate"] - START).dt.days.to_numpy() - lag_days
     out = flights.reset_index(drop=True)
-    parts = [out]
-    next_day = arrival_day_offset(out, rule="exact" if dest_date == "arrival" else "simple") \
-        if dest_date != "departure" else np.zeros(len(out), dtype=np.int64)
+    next_day = 0 if dest_date == "departure" else arrival_day_offset(out, "exact" if dest_date == "arrival" else "simple")
+    new = {}
     for side, col in (("origin", "Origin"), ("dest", "Dest")):
-        key = out[col].astype(str).map(codes).to_numpy().astype(np.int64) * 100_000 + day
-        if side == "dest":
-            key = key + next_day
-        part = w.reindex(key).reset_index(drop=True)
-        parts.append(part.add_prefix(f"{side}_"))
-    res = pd.concat(parts, axis=1)
+        pos = rows.get_indexer(lookup(out[col], codes) * 100_000 + day + (next_day if side == "dest" else 0))
+        for c in w.columns:
+            if w[c].dtype.kind == "f":
+                values = w[c].to_numpy()[pos]
+                values[pos < 0] = np.nan
+                # Model inputs are 32-bit; only the temperatures used to derive other features stay 64-bit.
+                new[f"{side}_{c}"] = values if c in ("tmax_c", "tmin_c") else values.astype(np.float32)
+            else:
+                new[f"{side}_{c}"] = w[c].reset_index(drop=True).reindex(pos).array
+    res = pd.concat([out, pd.DataFrame(new, copy=False)], axis=1)
     assert len(res) == len(flights), "weather join changed the number of flights"
     return res
 
@@ -436,7 +469,9 @@ def transform(df: pd.DataFrame, steps: set[str]) -> pd.DataFrame:
             hhmm = pd.to_numeric(df[col].astype(str), errors="coerce")
             df[name] = (hhmm // 100 % 24) * 60 + hhmm % 100
     if "route" in steps:
-        df["route"] = (df["Origin"].astype(str) + "-" + df["Dest"].astype(str)).astype("category")
+        (o, origins), (d, dests) = text_codes(df["Origin"]), text_codes(df["Dest"])
+        pairs, code = np.unique(o.astype(np.int64) * len(dests) + d, return_inverse=True)
+        df["route"] = pd.Categorical.from_codes(code, [f"{origins[k // len(dests)]}-{dests[k % len(dests)]}" for k in pairs])
     if "holidays" in steps:
         from pandas.tseries.holiday import USFederalHolidayCalendar
         hol = USFederalHolidayCalendar().holidays(start="2017-12-01", end="2022-01-31").to_numpy()
@@ -455,14 +490,15 @@ def transform(df: pd.DataFrame, steps: set[str]) -> pd.DataFrame:
             df[f"{side}_freezing_precip"] = flag.where(known)
         df["max_prcp_mm"] = df[["origin_prcp_mm", "dest_prcp_mm"]].max(axis=1)
         df["max_snow_depth_mm"] = df[["origin_snow_depth_mm", "dest_snow_depth_mm"]].max(axis=1)
-        train = df["split"] == "train"
-        clim = df[train].groupby([df["Origin"].astype(str), df["Month"]])["origin_tmax_c"].mean()
-        key = pd.MultiIndex.from_arrays([df["Origin"].astype(str), df["Month"]])
+        train = (df["split"] == "train").to_numpy()
+        key = text_codes(df["Origin"])[0].astype(np.int64) * 100 + df["Month"].to_numpy()
+        clim = df["origin_tmax_c"][train].groupby(key[train]).mean()
         df["origin_tmax_anomaly_c"] = df["origin_tmax_c"].to_numpy() - clim.reindex(key).to_numpy()
     if "ids_as_categories" in steps:
         for c in NUMERIC_IDS:
             if c in df:
-                df[c] = df[c].astype(str).astype("category")
+                code, levels = text_codes(df[c])
+                df[c] = pd.Categorical.from_codes(code, levels)
     if "parse_times" in steps:
         for col, name in (("CRSDepTime", "crs_dep"), ("CRSArrTime", "crs_arr")):
             hhmm = df[col].astype(str).astype(int) if df[col].dtype.name != "category" else \
@@ -480,7 +516,7 @@ def transform(df: pd.DataFrame, steps: set[str]) -> pd.DataFrame:
     if "weather_derived" in steps:
         if "origin_tmax_c" in df:
             df["origin_temp_range_c"] = df["origin_tmax_c"] - df["origin_tmin_c"]
-        df["dest_in_scope"] = df["Dest"].isin(set(df["Origin"].astype(str))).astype(np.int8)
+        df["dest_in_scope"] = df["Dest"].isin(set(df["Origin"].unique())).astype(np.int8)
     if "standard_names" in steps:
         df = df.rename(columns={"Marketing_Airline_Network": "airline_code", "Origin": "origin_airport",
                                 "Dest": "dest_airport", "Month": "month", "DayOfWeek": "day_of_week",
@@ -489,6 +525,8 @@ def transform(df: pd.DataFrame, steps: set[str]) -> pd.DataFrame:
     for c in df.columns:
         if df[c].dtype == bool:
             df[c] = df[c].astype(np.int8)
+        elif c not in NOT_FEATURES and df[c].dtype in (np.float64, np.int64):   # model inputs are 32-bit
+            df[c] = df[c].astype(np.float32 if df[c].dtype == np.float64 else np.int32)
     return df
 
 
@@ -559,84 +597,107 @@ def build_frame(integrated: dict[str, pd.DataFrame], eval_ids: pd.DataFrame, cle
     f = f.drop(columns=["target"])
     df = attach_weather(f, w, integrated["airports"], lag_days=weather_lag_days, dest_date=dest_date)
     if "congestion" in ts:
-        load = schedule_load(integrated["flights"]).set_index("bts_flight_id")
-        df = df.join(load, on="bts_flight_id")
+        load = schedule_load(integrated["flights"]).set_index("bts_flight_id").reindex(df["bts_flight_id"])
+        for c in load.columns:
+            df[c] = load[c].to_numpy(dtype=np.int32)
+        del load
     if ts:
         df = transform(df, ts)
     return df
 
 
-def to_matrix(df: pd.DataFrame, features: list[str], mask: np.ndarray, categories: dict[str, list]):
-    """Model input for the rows in `mask`: categorical columns use the TRAINING categories (unseen -> NaN),
-    everything else becomes float32. Built column by column, so the frame is never copied whole."""
-    X = {}
+def is_text(col: pd.Series) -> bool:
+    return not pd.api.types.is_numeric_dtype(col)
+
+
+def train_categories(df: pd.DataFrame, features: list[str]) -> dict[str, list[str]]:
+    """The values of each text feature that occur in the training flights, sorted."""
+    train, cats = df["split"].to_numpy() == "train", {}
     for c in features:
-        col = df[c]
+        if is_text(df[c]):
+            codes, levels = text_codes(df[c])
+            cats[c] = sorted(levels[k] for k in np.unique(codes[train]) if k >= 0)
+    return cats
+
+
+def to_matrix(df: pd.DataFrame, features: list[str], mask: np.ndarray, categories: dict[str, list[str]],
+              report: str = "") -> np.ndarray:
+    """Model input for the rows in `mask`, filled column by column into one float32 array. Text features
+    become the position of their value in the TRAINING categories; values not seen in training become NaN."""
+    X = np.empty((int(mask.sum()), len(features)), dtype=np.float32)
+    for k, c in enumerate(features):
         if c in categories:
-            vals = col.astype(str).where(col.notna()) if col.dtype.name != "category" else col
-            X[c] = pd.Categorical(np.asarray(vals.astype(object))[mask], categories=categories[c])
+            codes, levels = text_codes(df[c])
+            position = {v: i for i, v in enumerate(categories[c])}
+            code = codes[mask]
+            X[:, k] = np.array([position.get(v, np.nan) for v in levels] + [np.nan], dtype=np.float32)[code]
+            new = int(np.isnan(X[:, k]).sum() - (code < 0).sum())
+            if new and report:
+                log(f"  {c}: {new:,} of {len(X):,} {report} flights have a value not seen in training (treated as missing)")
         else:
-            X[c] = pd.to_numeric(col, errors="raise").to_numpy(dtype="float32")[mask]
-    return pd.DataFrame(X)
+            X[:, k] = df[c].to_numpy(dtype=np.float32, na_value=np.nan)[mask]
+    return X
 
 
-def train_categories(df: pd.DataFrame, features: list[str]) -> dict[str, list]:
-    train = df["split"].to_numpy() == "train"
-    return {c: sorted(pd.Series(np.asarray(df[c].astype(object))[train]).dropna().astype(str).unique())
-            for c in features if df[c].dtype.name in ("category", "object")}
+def make_matrices(df: pd.DataFrame, features: list[str], allow_leakage: bool = False) -> dict:
+    """Everything the model needs from the modelling table, so the (large) table can be freed before training.
+    allow_leakage: only for the deliberate leakage demonstration."""
+    leaked = set(features) & NOT_FEATURES
+    if leaked and not allow_leakage:
+        raise ValueError(f"columns that must never be model inputs: {sorted(leaked)}")
+    cats, split = train_categories(df, features), df["split"].to_numpy()
+    y, ids, m = df["label"].to_numpy(dtype=float), df["bts_flight_id"].to_numpy(), dict(features=features, categories=cats)
+    for name in ("train", "valid", "test"):
+        mask = split == name
+        m[name] = dict(X=to_matrix(df, features, mask, cats, report=name if name == "test" else ""), y=y[mask], ids=ids[mask])
+    m["train_or_valid_is_train"] = split[split != "test"] == "train"
+    return m
 
 
-def fit_eval(df: pd.DataFrame, features: list[str], params: dict | None = None, num_boost_round: int | None = None,
-             weight: np.ndarray | None = None, threshold_prior: float | None = None,
-             refit_with_valid: bool = False, allow_leakage: bool = False) -> dict:
-    """Train LightGBM on split == 'train', early-stop on 'valid', tune the threshold on 'valid' (max F1)
-    and score 'test'. Returns scores, threshold, probabilities and the booster.
+def train_eval(m: dict, params: dict | None = None, threshold_prior: float | None = None,
+               refit_with_valid: bool = False) -> dict:
+    """Train LightGBM on 'train', early-stop on 'valid', tune the threshold on 'valid' (max F1) and score
+    'test'. Returns scores, threshold, probabilities and the booster. The training matrix in `m` is freed.
 
     threshold_prior: tune the threshold on validation reweighted to this delay rate (label-shift
         correction). The rate should come from training data, never from the test set.
     refit_with_valid: after choosing everything on validation, refit on train + validation with the
         same settings (1.15 x the early-stopped number of trees) and score test with the same threshold.
-    allow_leakage: only for the deliberate leakage demonstration.
     """
     t0 = time.time()
-    leaked = set(features) & NOT_FEATURES
-    if leaked and not allow_leakage:
-        raise ValueError(f"columns that must never be model inputs: {sorted(leaked)}")
-    cats = train_categories(df, features)
-    y = df["label"].to_numpy(dtype=float)
-    s = df["split"].to_numpy()
-    tr, va, te = s == "train", s == "valid", s == "test"
     params = {**LGB_PARAMS, **(params or {})}
-    dtr = lgb.Dataset(to_matrix(df, features, tr, cats), label=y[tr],
-                      weight=None if weight is None else weight[tr], free_raw_data=True).construct()
-    X_va, X_te = to_matrix(df, features, va, cats), to_matrix(df, features, te, cats)
-    for c in cats:   # levels never seen in training become missing: say how many test flights that affects
-        new = int(X_te[c].isna().sum() - df.loc[te, c].isna().sum())
-        if new:
-            log(f"  {c}: {new:,} of {te.sum():,} test flights have a value not seen in training (treated as missing)")
-    if num_boost_round is None:
-        dva = lgb.Dataset(X_va, label=y[va], reference=dtr)
-        booster = lgb.train(params, dtr, num_boost_round=4000, valid_sets=[dva],
-                            callbacks=[lgb.early_stopping(100, verbose=False)])
-    else:
-        booster = lgb.train(params, dtr, num_boost_round=num_boost_round)
-    p_va, p_te = booster.predict(X_va), booster.predict(X_te)
-    thr = tune_threshold(y[va], p_va) if threshold_prior is None else reweighted_threshold(y[va], p_va, threshold_prior)
-    n_trees = booster.best_iteration or num_boost_round
-    if refit_with_valid:
-        trva = tr | va
-        n_trees = rounds = int(round(n_trees * 1.15))
-        full = lgb.Dataset(to_matrix(df, features, trva, cats), label=y[trva], free_raw_data=True)
-        booster = lgb.train(params, full, num_boost_round=rounds)
-        p_te = booster.predict(X_te)
+    names = dict(feature_name=list(m["features"]), categorical_feature=[c for c in m["features"] if c in m["categories"]])
+    va, te = m["valid"], m["test"]
+    n_train = len(m["train"]["y"])
+    full = None
+    if refit_with_valid:     # same row order as the modelling table
+        is_train = m["train_or_valid_is_train"]
+        X = np.empty((len(is_train), len(m["features"])), dtype=np.float32)
+        X[is_train], X[~is_train] = m["train"]["X"], va["X"]
+        y = np.empty(len(is_train))
+        y[is_train], y[~is_train] = m["train"]["y"], va["y"]
+        full = (X, y)
+    dtr = lgb.Dataset(m["train"].pop("X"), label=m["train"]["y"], free_raw_data=True, **names).construct()
+    booster = lgb.train(params, dtr, num_boost_round=4000, valid_sets=[lgb.Dataset(va["X"], label=va["y"], reference=dtr)],
+                        callbacks=[lgb.early_stopping(100, verbose=False)])
+    n_trees = booster.best_iteration
+    p_va, p_te = booster.predict(va["X"]), booster.predict(te["X"])
+    thr = tune_threshold(va["y"], p_va) if threshold_prior is None else reweighted_threshold(va["y"], p_va, threshold_prior)
+    if full is not None:
+        n_trees = int(round(n_trees * 1.15))
+        booster = lgb.train(params, lgb.Dataset(full[0], label=full[1], **names), num_boost_round=n_trees)
+        p_te = booster.predict(te["X"])
     from sklearn.metrics import roc_auc_score
-    return dict(valid_f1=f1_from_labels(y[va], p_va >= thr), test_f1=f1_from_labels(y[te], p_te >= thr),
-                valid_auc=float(roc_auc_score(y[va], p_va)), test_auc=float(roc_auc_score(y[te], p_te)),
-                threshold=thr, best_iteration=n_trees, n_train=int(tr.sum()),
-                n_features=len(features), seconds=round(time.time() - t0, 1),
-                test_ids=df.loc[te, "bts_flight_id"].to_numpy(), test_y=y[te], test_p=p_te, booster=booster,
-                valid_ids=df.loc[va, "bts_flight_id"].to_numpy(), valid_y=y[va], valid_p=p_va,
-                categories=cats)
+    return dict(valid_f1=f1_from_labels(va["y"], p_va >= thr), test_f1=f1_from_labels(te["y"], p_te >= thr),
+                valid_auc=float(roc_auc_score(va["y"], p_va)), test_auc=float(roc_auc_score(te["y"], p_te)),
+                threshold=thr, best_iteration=n_trees, n_train=n_train, n_features=len(m["features"]),
+                seconds=round(time.time() - t0, 1), test_ids=te["ids"], test_y=te["y"], test_p=p_te, booster=booster,
+                valid_ids=va["ids"], valid_y=va["y"], valid_p=p_va, categories=m["categories"])
+
+
+def fit_eval(df: pd.DataFrame, features: list[str], allow_leakage: bool = False, **options) -> dict:
+    """make_matrices + train_eval in one call."""
+    return train_eval(make_matrices(df, features, allow_leakage), **options)
 
 
 # ---------------------------------------------------------------- the agreed final pipeline

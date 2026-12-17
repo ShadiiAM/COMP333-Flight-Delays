@@ -54,7 +54,8 @@ This notebook contains only the final pipeline agreed after the stage-by-stage w
 (Claude Opus 5.5 and OpenAI Codex gpt-6.1-sol). The prompts, both LLMs' answers, the critiques, the validation
 and the decisions are in the repository: https://github.com/{REPO} (folder `prompts/`, results in `results/`).
 
-Runtime: about 30-40 minutes on a standard Colab CPU runtime (four LightGBM fits on 3.5 M flights).
+Runtime: plan for an hour or more on the free Colab CPU runtime (four LightGBM fits on 3.5 M flights). Memory peaks at
+about 7 GB. Progress and memory use are printed after each stage.
 """),
     md("## 0. Setup: libraries and the raw data (120 MB of Parquet, downloaded from the GitHub release)"),
     code(f"""
@@ -110,18 +111,34 @@ print(f"flights {len(raw['flights']):,} | airports {len(a)} (scoped {a.in_scope.
 print(a[a.in_scope][["iata_code", "city_key", "ghcn_station_id", "station_distance_km", "meteostat_station_id"]]
       .round(2).to_string(index=False))
 EVAL = raw["eval_ids"]
+del raw
 results = {}
+
+def free_memory():
+    # Return freed memory to the system (free Colab has about 12 GB) and report what is in use.
+    import ctypes, sys
+    gc.collect()
+    if sys.platform == "linux":
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+        with open("/proc/self/status") as fh:
+            used = {k: int(v.split()[0]) / 1e6 for k, v in (x.split(":", 1) for x in fh) if k in ("VmRSS", "VmHWM")}
+        print(f"    memory: {used['VmRSS']:.1f} GB in use, peak so far {used['VmHWM']:.1f} GB", flush=True)
 
 def stage(name, clean=(), transform=(), features=None, params=None, threshold_prior=None):
     df = build_frame(integ, EVAL, clean, transform)
     feats = candidate_features(df) if features is None else select_features(df, list(features))
-    r = fit_eval(df, feats, params=params, threshold_prior=threshold_prior)
+    matrices = make_matrices(df, feats)
+    del df                      # training needs the memory
+    free_memory()
+    print(f"    training on {len(feats)} features ...", flush=True)
+    r = train_eval(matrices, params=params, threshold_prior=threshold_prior)
+    del matrices, r["booster"]
     results[name] = r
     base = results.get("baseline")
     delta = "" if base is None or name == "baseline" else f"   delta vs baseline {r['test_f1'] - base['test_f1']:+.4f}"
     print(f"{name:18s} {len(feats):3d} features | validation F1 {r['valid_f1']:.4f} | TEST F1 {r['test_f1']:.4f}"
-          f" | test ROC-AUC {r['test_auc']:.4f}{delta}")
-    del df; gc.collect()
+          f" | test ROC-AUC {r['test_auc']:.4f}{delta} | {r['best_iteration']} trees, {r['seconds'] / 60:.0f} min", flush=True)
+    free_memory()
 """),
     md("## Baseline: integrated raw data, before any preparation\nOnly the leakage-free pre-departure columns "
        "(allowlist) are kept; no cleaning, no transformation, every column used."),
