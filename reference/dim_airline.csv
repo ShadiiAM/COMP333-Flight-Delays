@@ -1,0 +1,16 @@
+airline_code,airline_name,source
+AA,American Airlines Inc.,Flight Delay and Causes
+AS,Alaska Airlines Inc.,Flight Delay and Causes
+B6,JetBlue Airways,Flight Delay and Causes
+DL,Delta Air Lines Inc.,Flight Delay and Causes
+EV,Atlantic Southeast Airlines,Flight Delay and Causes
+F9,Frontier Airlines Inc.,Flight Delay and Causes
+G4,Allegiant Air,manual
+HA,Hawaiian Airlines Inc.,Flight Delay and Causes
+MQ,American Eagle Airlines Inc.,Flight Delay and Causes
+NK,Spirit Air Lines,manual
+OO,Skywest Airlines Inc.,Flight Delay and Causes
+UA,United Air Lines Inc.,Flight Delay and Causes
+US,US Airways Inc.,Flight Delay and Causes
+VX,Virgin America,manual
+WN,Southwest Airlines Co.,Flight Delay and Causes

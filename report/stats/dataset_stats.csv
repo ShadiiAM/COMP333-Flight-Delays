@@ -1,0 +1,30 @@
+kind,dataset_or_layer,name,files,rows,columns,size_mb
+source_file,"BTS On-Time Performance, Marketing Carrier (transtats.bts.gov)",data/raw/bts_ontime/bts_*.parquet,48,27274649,120,749.7
+source_file,Flight Delay (Kaggle: arvindnagaonkar/flight-delay),data/raw/flight_delay/Flight_Delay.parquet,1,30132672,30,772.2
+source_file,Flight Delay (Kaggle: arvindnagaonkar/flight-delay),data/raw/flight_delay/features_added.parquet,1,30132631,41,818.8
+source_file,Global Daily Climate (Kaggle: guillemservera/global-daily-climate-data),data/raw/global_daily_climate/daily_weather.parquet,1,27635763,15,244.4
+source_file,Global Daily Climate (Kaggle: guillemservera/global-daily-climate-data),data/raw/global_daily_climate/cities.csv,1,1245,8,0.1
+source_file,Global Daily Climate (Kaggle: guillemservera/global-daily-climate-data),data/raw/global_daily_climate/countries.csv,1,214,11,0.0
+source_file,Weather Dataset US / GHCN-Daily (Kaggle: nachiketkamod/weather-dataset-us),data/raw/weather_us/Weather Data (US).csv,1,155840906,9,8367.8
+source_file,Flight Delay and Causes (Kaggle: undersc0re/flight-delay-and-causes),data/raw/flight_delay_causes/Flight_delay.csv,1,484551,29,93.5
+source_file,OurAirports (ourairports.com open data),data/raw/ourairports/airports.csv,1,86322,19,12.8
+db_table,dim,dim_airline,,15,3,
+db_table,dim,dim_airport,,296,10,
+db_table,dim,dim_city,,288,6,
+db_table,dim,dim_weather_station,,65,5,
+db_table,flight,flight_features,,6098083,35,
+db_table,flights,flights_clean,,6246813,44,
+db_table,raw,raw_airports,,9052,19,
+db_table,raw,raw_bts_flights,,6246813,88,
+db_table,raw,raw_flight_causes,,484551,29,
+db_table,raw,raw_ghcn_daily,,1842870,9,
+db_table,raw,raw_ghcn_stations,,1313,8,
+db_table,raw,raw_kaggle_flights,,5159718,30,
+db_table,raw,raw_meteostat_cities,,49,8,
+db_table,raw,raw_meteostat_daily,,71588,14,
+db_table,record,record_linkage_causes_bts,,111244,10,
+db_table,record,record_linkage_kaggle_bts,,5159718,3,
+db_table,ref,ref_scope_city,,15,3,
+db_table,ref,ref_state,,55,2,
+db_table,weather,weather_daily,,26298,15,
+db_table,weather,weather_source_comparison,,26298,13,

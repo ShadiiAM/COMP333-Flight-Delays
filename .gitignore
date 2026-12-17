@@ -1,0 +1,18 @@
+# Data (re-download with scripts/download_data.sh; Colab extracts are a GitHub release, see data/README.md)
+/data/*
+data.nosync/
+# ...except the data README and the small LLM-comparison samples (scripts/make_llm_samples.py)
+!/data/README.md
+!/data/colab_manifest.csv
+!/data/llm/
+# (app/data/ holds the small files the Streamlit app ships with: scripts/export_app_data.py)
+
+# Environment
+.venv
+.venv.nosync/
+__pycache__/
+.ipynb_checkpoints/
+
+# IDE / OS
+.idea/
+.DS_Store

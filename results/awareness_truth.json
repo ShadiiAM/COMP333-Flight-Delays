@@ -1,0 +1,181 @@
+{
+  "bts": [
+    {
+      "FlightDate": "2019-01-15",
+      "airline": "WN",
+      "flight_number": "1388",
+      "Origin": "PHX",
+      "Dest": "HOU",
+      "CRSDepTime": "1500",
+      "Tail_Number": "N8575Z",
+      "DepTime": "1458",
+      "DepDelay": "-2.0",
+      "ArrDelay": "-9.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-01-23",
+      "airline": "DL",
+      "flight_number": "2285",
+      "Origin": "BOS",
+      "Dest": "MCO",
+      "CRSDepTime": "2002",
+      "Tail_Number": "N775DE",
+      "DepTime": "2044",
+      "DepDelay": "42.0",
+      "ArrDelay": "25.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-03-03",
+      "airline": "DL",
+      "flight_number": "2024",
+      "Origin": "ATL",
+      "Dest": "DAY",
+      "CRSDepTime": "1628",
+      "Tail_Number": "N910DL",
+      "DepTime": "1628",
+      "DepDelay": "0.0",
+      "ArrDelay": "-10.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-04-14",
+      "airline": "AA",
+      "flight_number": "5799",
+      "Origin": "PHX",
+      "Dest": "ABQ",
+      "CRSDepTime": "2005",
+      "Tail_Number": "N906FJ",
+      "DepTime": "2004",
+      "DepDelay": "-1.0",
+      "ArrDelay": "-12.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-04-28",
+      "airline": "B6",
+      "flight_number": "1479",
+      "Origin": "DCA",
+      "Dest": "FLL",
+      "CRSDepTime": "1959",
+      "Tail_Number": "N304JB",
+      "DepTime": "1952",
+      "DepDelay": "-7.0",
+      "ArrDelay": "-19.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-09-10",
+      "airline": "B6",
+      "flight_number": "51",
+      "Origin": "BOS",
+      "Dest": "MCO",
+      "CRSDepTime": "0610",
+      "Tail_Number": "N955JB",
+      "DepTime": "0606",
+      "DepDelay": "-4.0",
+      "ArrDelay": "-22.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-10-21",
+      "airline": "AA",
+      "flight_number": "4155",
+      "Origin": "BNA",
+      "Dest": "DCA",
+      "CRSDepTime": "1431",
+      "Tail_Number": "N225NN",
+      "DepTime": "1428",
+      "DepDelay": "-3.0",
+      "ArrDelay": "-27.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-11-08",
+      "airline": "DL",
+      "flight_number": "2163",
+      "Origin": "BOS",
+      "Dest": "DTW",
+      "CRSDepTime": "1718",
+      "Tail_Number": "N392DN",
+      "DepTime": "1734",
+      "DepDelay": "16.0",
+      "ArrDelay": "-2.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-12-01",
+      "airline": "DL",
+      "flight_number": "1295",
+      "Origin": "SLC",
+      "Dest": "LAS",
+      "CRSDepTime": "1125",
+      "Tail_Number": "N321DH",
+      "DepTime": "1127",
+      "DepDelay": "2.0",
+      "ArrDelay": "3.0",
+      "Cancelled": "0.0"
+    },
+    {
+      "FlightDate": "2019-12-30",
+      "airline": "UA",
+      "flight_number": "3952",
+      "Origin": "IAD",
+      "Dest": "GSO",
+      "CRSDepTime": "1755",
+      "Tail_Number": "N447AW",
+      "DepTime": "1749",
+      "DepDelay": "-6.0",
+      "ArrDelay": "-23.0",
+      "Cancelled": "0.0"
+    }
+  ],
+  "meteostat": [
+    {
+      "city_name": "Tallahassee",
+      "state": "Florida",
+      "date": "2018-07-16",
+      "avg_temp_c": "27.1",
+      "precipitation_mm": "5.1",
+      "snow_depth_mm": "0.0",
+      "avg_sea_level_pres_hpa": "1017.0"
+    },
+    {
+      "city_name": "Tallahassee",
+      "state": "Florida",
+      "date": "2020-01-02",
+      "avg_temp_c": "14.9",
+      "precipitation_mm": "0.0",
+      "snow_depth_mm": "0.0",
+      "avg_sea_level_pres_hpa": "1015.6"
+    },
+    {
+      "city_name": "Boston",
+      "state": "Massachusetts",
+      "date": "2020-03-15",
+      "avg_temp_c": "4.7",
+      "precipitation_mm": "0.0",
+      "snow_depth_mm": "nan",
+      "avg_sea_level_pres_hpa": "1029.8"
+    },
+    {
+      "city_name": "Oklahoma City",
+      "state": "Oklahoma",
+      "date": "2020-04-28",
+      "avg_temp_c": "21.9",
+      "precipitation_mm": "4.8",
+      "snow_depth_mm": "0.0",
+      "avg_sea_level_pres_hpa": "1008.0"
+    },
+    {
+      "city_name": "Boise",
+      "state": "Idaho",
+      "date": "2021-06-14",
+      "avg_temp_c": "27.2",
+      "precipitation_mm": "0.0",
+      "snow_depth_mm": "0.0",
+      "avg_sea_level_pres_hpa": "1008.1"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# Streamlit theme for app/app.py (design tokens mirrored in app/theme.py).
+# Zinc neutrals + one burnt-orange accent; Geist / Geist Mono; one 8px radius.
+# Accent #B4491A: white button text 5.4:1, accent text on the light background 5.1:1 (WCAG AA).
+
+[server]
+headless = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap"
+headingFont = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap"
+codeFont = "'Geist Mono':https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap"
+headingFontWeights = [600, 600, 600, 500, 500, 500]
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#B4491A"
+backgroundColor = "#FAFAFA"
+secondaryBackgroundColor = "#F4F4F5"
+textColor = "#18181B"
+borderColor = "#E4E4E7"
+linkColor = "#B4491A"
+chartCategoricalColors = ["#B4491A", "#71717A", "#E9A47E", "#A1A1AA", "#52525B"]
+
+[theme.dark]
+primaryColor = "#B4491A"
+backgroundColor = "#111113"
+secondaryBackgroundColor = "#1C1C1F"
+textColor = "#F4F4F5"
+borderColor = "#2E2E33"
+linkColor = "#E8935F"
+chartCategoricalColors = ["#E07A45", "#A1A1AA", "#F2B896", "#71717A", "#D4D4D8"]

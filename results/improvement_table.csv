@@ -1,0 +1,7 @@
+Threshold rule,Data preparation step,Baseline score,New score,Delta (New - Baseline),95% CI of delta,ROC-AUC
+plain,Cleaning,0.3647,0.36815,0.00345,"[+0.0025, +0.0045]",0.67354
+plain,Transformation,0.3647,0.36721,0.00251,"[+0.0013, +0.0039]",0.67819
+plain,Feature selection,0.3647,0.37108,0.00639,"[+0.0049, +0.0079]",0.68551
+reweighted,Cleaning,0.38443,0.38092,-0.00351,"[-0.0046, -0.0026]",0.67354
+reweighted,Transformation,0.38443,0.38628,0.00184,"[+0.0005, +0.0031]",0.67819
+reweighted,Feature selection,0.38443,0.3877,0.00327,"[+0.0017, +0.0046]",0.68551
