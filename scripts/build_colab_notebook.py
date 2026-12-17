@@ -41,7 +41,15 @@ CELLS = [
     md(f"""
 # Predicting flight delays from weather: the final LLM-assisted pipeline
 
-COMP 333 (Concordia, Fall 2026). Shadi Marzouk, George Aziz, Omar Chabti, Benny Liu, Marc-Yves Malchev, Michael Palermo.
+COMP 333 (Concordia University, Fall 2026)
+
+**Team**
+- Shadi Marzouk
+- George Aziz
+- Omar Chabti
+- Benny Liu
+- Marc-Yves Malchev
+- Michael Palermo
 
 **Task.** Binary classification: will a US domestic flight arrive 15+ minutes late (BTS `ArrDel15`)?
 Inputs are known before departure: schedule, airline, route, and the day's weather at both airports.
