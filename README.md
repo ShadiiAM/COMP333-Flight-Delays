@@ -9,6 +9,7 @@ COMP 333 (Concordia University, Fall 2026), final project.
 | **Main metric** | **F1 of the delayed class**, on a fixed test set (Jul-Dec 2021, 821,188 flights); threshold chosen on validation (Jan-Jun 2021); training 2018-2019 |
 | **LLMs** | **Claude Opus 5.5** (`claude-opus-5-5`, Anthropic, via Claude Code `claude -p`) and **OpenAI Codex** (`gpt-6.1-sol`, reasoning effort medium, codex-cli 0.177.4) |
 | **Colab notebook** | **[Open in Google Colab](https://colab.research.google.com/drive/1Y_FScNUuCjwWv-_d_XMz4GtAmX4zKkjj?usp=sharing)** (view access for anyone with the link). A copy with its outputs is in [`notebooks/final_pipeline.ipynb`](notebooks/final_pipeline.ipynb) |
+| **Slides** | [`docs/TheATeam_Comp333_Presentation.pdf`](docs/TheATeam_Comp333_Presentation.pdf) |
 
 ## Results at a glance
 
@@ -69,7 +70,7 @@ scripts/             llm_run.py, prompt_context.py, export_colab_data.py, run_st
 sql/                 Phase 1 SQL pipeline (DuckDB): the reference the pandas pipeline is tested against
 tests/               pytest: pipeline parity with SQL, leakage and evaluation checks, app model checks
 app/                 Phase 1 Streamlit app (extra)
-report/, docs/       Phase 1 report and summary
+report/, docs/       Phase 1 report and summary, Presentation slides
 ```
 
 ## Reproducing
